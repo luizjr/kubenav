@@ -191,12 +191,21 @@ class ResourceItem {
 }
 
 /// [ResourceMetrics] is a simple model to store the CPU and memory usage of a
-/// Kubernetes resource (Pod or Node).
+/// Kubernetes resource (Pod or Node). The [cpu] and [memory] fields contain the
+/// formatted values. The [cpuValue] and [memoryValue] fields contain the values
+/// which were used for the formatting, if they are available.
 class ResourceMetrics {
   String cpu;
   String memory;
+  double? cpuValue;
+  double? memoryValue;
 
-  ResourceMetrics({required this.cpu, required this.memory});
+  ResourceMetrics({
+    required this.cpu,
+    required this.memory,
+    this.cpuValue,
+    this.memoryValue,
+  });
 }
 
 /// [ResourceStatus] is a `enum` for the status of a Kubernetes resource. The

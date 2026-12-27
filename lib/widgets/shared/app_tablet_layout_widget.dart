@@ -52,39 +52,47 @@ class AppTabletLayoutWidget extends StatelessWidget {
         appRepository.isAuthenticated &&
         !(appRepository.showClusters && clustersRepository.clusters.isNotEmpty);
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (showSidebar)
-          AppSidebarWidget(
-            isExpanded:
-                MediaQuery.sizeOf(context).width >=
-                Constants.sizeSidebarExpandedBreakpoint,
-          ),
-        Expanded(
-          /// The key ensures that the state of the navigator is preserved, when
-          /// the sidebar is added or removed, e.g. when the size of the window
-          /// changes.
-          key: const ValueKey('app-tablet-layout-content'),
+    /// Depending on the pixel ratio the sidebar can end within a pixel, so that
+    /// we need a background. Otherwise there would be a black line between the
+    /// sidebar and the content.
+    return ColoredBox(
+      color: useTabletLayout
+          ? Theme.of(context).colorScheme.surface
+          : Colors.transparent,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (showSidebar)
+            AppSidebarWidget(
+              isExpanded:
+                  MediaQuery.sizeOf(context).width >=
+                  Constants.sizeSidebarExpandedBreakpoint,
+            ),
+          Expanded(
+            /// The key ensures that the state of the navigator is preserved, when
+            /// the sidebar is added or removed, e.g. when the size of the window
+            /// changes.
+            key: const ValueKey('app-tablet-layout-content'),
 
-          /// The page transitions are using the whole width and are drawing a
-          /// shadow next to the page, so that we have to clip the content.
-          /// Otherwise it would be drawn above the sidebar.
-          child: ClipRect(
-            clipBehavior: showSidebar ? Clip.hardEdge : Clip.none,
-            child: MediaQuery.removePadding(
-              context: context,
-              removeLeft: showSidebar,
-              child: Theme(
-                data: useTabletLayout
-                    ? _buildTheme(context)
-                    : Theme.of(context),
-                child: child,
+            /// The page transitions are using the whole width and are drawing a
+            /// shadow next to the page, so that we have to clip the content.
+            /// Otherwise it would be drawn above the sidebar.
+            child: ClipRect(
+              clipBehavior: showSidebar ? Clip.hardEdge : Clip.none,
+              child: MediaQuery.removePadding(
+                context: context,
+                removeLeft: showSidebar,
+                child: Theme(
+                  data: useTabletLayout
+                      ? _buildTheme(context)
+                      : Theme.of(context),
+                  child: child,
+                ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

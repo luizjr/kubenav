@@ -9,6 +9,7 @@ import 'package:kubenav/widgets/resources/resources_list.dart';
 import 'package:kubenav/widgets/settings/settings.dart';
 import 'package:kubenav/widgets/shared/app_clusters_widget.dart';
 import 'package:kubenav/widgets/shared/app_sidebar_widget.dart';
+import 'package:kubenav/widgets/shared/app_tablet_layout_widget.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -99,6 +100,22 @@ void main() {
       expect(find.byType(AppSidebarWidget), findsOneWidget);
       expect(_sidebarItem('Pods'), findsOneWidget);
       expect(_isSelected(tester, 'Home'), isTrue);
+    });
+
+    testWidgets('has a background behind the sidebar and the content', (
+      WidgetTester tester,
+    ) async {
+      await _pumpApp(tester, _tablet);
+
+      final background = tester.widget<ColoredBox>(
+        find
+            .descendant(
+              of: find.byType(AppTabletLayoutWidget),
+              matching: find.byType(ColoredBox),
+            )
+            .first,
+      );
+      expect(background.color.a, 1.0);
     });
 
     testWidgets('shows only the main pages on small tablets', (

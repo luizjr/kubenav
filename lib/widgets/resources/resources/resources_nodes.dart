@@ -14,6 +14,7 @@ import 'package:kubenav/widgets/resources/helpers/details_item.dart';
 import 'package:kubenav/widgets/resources/helpers/details_item_conditions.dart';
 import 'package:kubenav/widgets/resources/helpers/details_item_metadata.dart';
 import 'package:kubenav/widgets/resources/helpers/details_resources_preview.dart';
+import 'package:kubenav/widgets/resources/helpers/list_item_summary.dart';
 import 'package:kubenav/widgets/resources/resources/resources.dart';
 import 'package:kubenav/widgets/resources/resources/resources_events.dart';
 import 'package:kubenav/widgets/resources/resources/resources_pods.dart';
@@ -103,6 +104,25 @@ final resourceNode = Resource(
         'CPU: ${listItem.metrics?.cpu ?? '-'} / ${nodeAllocatableResources?.cpu ?? '-'}',
         'Memory: ${listItem.metrics?.memory ?? '-'} / ${nodeAllocatableResources?.memory ?? '-'}',
       ],
+      summary: ListItemSummaryModel(
+        statusText: nodeStatus,
+        age: getAge(item.metadata?.creationTimestamp),
+        version: version,
+        usage: [
+          ListItemUsageModel(
+            title: 'CPU',
+            value: listItem.metrics?.cpuValue,
+            limit: nodeAllocatableResources?.cpuValue,
+            format: formatCpuUsage,
+          ),
+          ListItemUsageModel(
+            title: 'Memory',
+            value: listItem.metrics?.memoryValue,
+            limit: nodeAllocatableResources?.memoryValue,
+            format: formatMemoryUsage,
+          ),
+        ],
+      ),
     );
   },
   previewItemBuilder: (dynamic listItem) {
@@ -452,6 +472,8 @@ ResourceMetrics? _getMetricsForNode(
     return ResourceMetrics(
       cpu: formatCpuMetric(cpu),
       memory: formatMemoryMetric(memory),
+      cpuValue: cpu,
+      memoryValue: memory,
     );
   } catch (err) {
     return null;
@@ -481,5 +503,7 @@ ResourceMetrics? getAllocatableResources(IoK8sApiCoreV1Node node) {
   return ResourceMetrics(
     cpu: formatCpuMetric(cpu),
     memory: formatMemoryMetric(memory),
+    cpuValue: cpu,
+    memoryValue: memory,
   );
 }

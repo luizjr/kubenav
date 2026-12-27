@@ -20,6 +20,7 @@ import 'package:kubenav/widgets/resources/helpers/details_item.dart';
 import 'package:kubenav/widgets/resources/helpers/details_item_conditions.dart';
 import 'package:kubenav/widgets/resources/helpers/details_item_metadata.dart';
 import 'package:kubenav/widgets/resources/helpers/details_resources_preview.dart';
+import 'package:kubenav/widgets/resources/helpers/list_item_summary.dart';
 import 'package:kubenav/widgets/resources/resources/resources.dart';
 import 'package:kubenav/widgets/resources/resources/resources_events.dart';
 import 'package:kubenav/widgets/resources/resources/resources_nodes.dart';
@@ -103,6 +104,13 @@ final resourcePod = Resource(
             'CPU: ${resourceDetails?.cpu ?? '-'}',
             'Memory: ${resourceDetails?.memory ?? '-'}',
           ],
+          summary: ListItemSummaryModel(
+            statusText: podDetails.statusText,
+            age: getAge(item.metadata?.creationTimestamp),
+            ready: podDetails.ready,
+            restarts: podDetails.restarts,
+            usage: _getUsage(item, listItem.metrics),
+          ),
         );
       },
   previewItemBuilder: (dynamic listItem) {
@@ -1172,6 +1180,52 @@ ResourceMetrics? _getResourceDetails(
   }
 }
 
+/// [_getUsage] returns the CPU and memory usage of a Pod in relation to the
+/// requests and limits of the containers.
+List<ListItemUsageModel> _getUsage(
+  IoK8sApiCoreV1Pod pod,
+  ResourceMetrics? usage,
+) {
+  /// [sum] returns the sum of the provided [values]. If the value is missing
+  /// for at least one container we return `null`, because in this case there is
+  /// also no request or limit for the whole Pod.
+  double? sum(Iterable<dynamic> values, double Function(String) convert) {
+    var result = 0.0;
+    for (final value in values) {
+      final converted = value != null ? convert(value.toString()) : 0.0;
+      if (converted == 0) {
+        return null;
+      }
+      result = result + converted;
+    }
+    return result == 0 ? null : result;
+  }
+
+  final containers = pod.spec?.containers ?? [];
+  final requests = containers.map((e) => e.resources?.requests);
+  final limits = containers.map((e) => e.resources?.limits);
+
+  return [
+    ListItemUsageModel(
+      title: 'CPU',
+      value: usage?.cpuValue,
+      request: sum(requests.map((e) => e?['cpu']), cpuMetricsStringToDouble),
+      limit: sum(limits.map((e) => e?['cpu']), cpuMetricsStringToDouble),
+      format: formatCpuUsage,
+    ),
+    ListItemUsageModel(
+      title: 'Memory',
+      value: usage?.memoryValue,
+      request: sum(
+        requests.map((e) => e?['memory']),
+        memoryMetricsStringToDouble,
+      ),
+      limit: sum(limits.map((e) => e?['memory']), memoryMetricsStringToDouble),
+      format: formatMemoryUsage,
+    ),
+  ];
+}
+
 /// [_getMetricsForPod] returns the metrics for a Pod as [ResourceMetrics] from
 /// the [metrics] list. The returned metrics can then be used within the
 /// [ResourceItem] and the `_getResourceDetails`.
@@ -1224,6 +1278,8 @@ ResourceMetrics? _getMetricsForPod(
     return ResourceMetrics(
       cpu: formatCpuMetric(cpu),
       memory: formatMemoryMetric(memory),
+      cpuValue: cpu,
+      memoryValue: memory,
     );
   } catch (err) {
     return null;

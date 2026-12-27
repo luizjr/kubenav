@@ -11,6 +11,7 @@ import 'package:kubenav/utils/navigate.dart';
 import 'package:kubenav/utils/showmodal.dart';
 import 'package:kubenav/utils/themes.dart';
 import 'package:kubenav/widgets/resources/actions/apply_manifest.dart';
+import 'package:kubenav/widgets/resources/helpers/list_item_summary.dart';
 import 'package:kubenav/widgets/resources/resources/resources.dart';
 import 'package:kubenav/widgets/resources/resources/resources_nodes.dart';
 import 'package:kubenav/widgets/resources/resources/resources_pods.dart';
@@ -651,6 +652,7 @@ class ResourcesListItem extends StatelessWidget {
     required this.item,
     required this.status,
     required this.details,
+    this.summary,
   });
 
   final String name;
@@ -659,6 +661,9 @@ class ResourcesListItem extends StatelessWidget {
   final dynamic item;
   final ResourceStatus status;
   final List<String> details;
+
+  /// If a [summary] is provided it is shown on tablets instead of the [details].
+  final ListItemSummaryModel? summary;
 
   /// [_buildStatus] is a helper function to display the status of the resource.
   /// The status can be `success`, `danger` or `warning`. The function returns
@@ -683,6 +688,19 @@ class ResourcesListItem extends StatelessWidget {
     }
 
     return Container();
+  }
+
+  /// [_showActions] shows the available actions for the [item].
+  void _showActions(BuildContext context) {
+    showActions(
+      context,
+      ResourcesListItemActions(
+        name: name,
+        namespace: namespace,
+        resource: resource,
+        item: item,
+      ),
+    );
   }
 
   /// [_buildDetails] is a helper function to display the [details] of the
@@ -716,16 +734,7 @@ class ResourcesListItem extends StatelessWidget {
       },
       onLongPress: () {
         hapticFeedback();
-
-        showActions(
-          context,
-          ResourcesListItemActions(
-            name: name,
-            namespace: namespace,
-            resource: resource,
-            item: item,
-          ),
-        );
+        _showActions(context);
       },
       slidableActions: [
         AppListItemSlidableAction(
@@ -734,66 +743,58 @@ class ResourcesListItem extends StatelessWidget {
           backgroundColor: Theme.of(context).colorScheme.primary,
           foregroundColor: Theme.of(context).colorScheme.onPrimary,
           onTap: (BuildContext context) {
-            showActions(
-              context,
-              ResourcesListItemActions(
-                name: name,
-                namespace: namespace,
-                resource: resource,
-                item: item,
-              ),
-            );
+            _showActions(context);
           },
         ),
       ],
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.start,
-              crossAxisAlignment: CrossAxisAlignment.start,
+      child: summary != null && isTablet(context)
+          ? ListItemSummary(
+              name: name,
+              namespace: namespace,
+              status: status,
+              summary: summary!,
+              onMorePressed: () => _showActions(context),
+            )
+          : Row(
               children: [
-                Text(
-                  Characters(name)
-                      .replaceAll(Characters(''), Characters('\u{200B}'))
-                      .toString(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: primaryTextStyle(context),
-                ),
-                if (isTablet(context))
-                  Wrap(
-                    spacing: Constants.spacingMiddle,
-                    children: _buildDetails(context),
-                  )
-                else
-                  Column(
+                Expanded(
+                  child: Column(
                     mainAxisAlignment: MainAxisAlignment.start,
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: _buildDetails(context),
+                    children: [
+                      Text(
+                        Characters(name)
+                            .replaceAll(Characters(''), Characters('\u{200B}'))
+                            .toString(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: primaryTextStyle(context),
+                      ),
+                      if (isTablet(context))
+                        Wrap(
+                          spacing: Constants.spacingMiddle,
+                          children: _buildDetails(context),
+                        )
+                      else
+                        Column(
+                          mainAxisAlignment: MainAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: _buildDetails(context),
+                        ),
+                    ],
+                  ),
+                ),
+                _buildStatus(context, status),
+                if (isTablet(context))
+                  IconButton(
+                    icon: const Icon(Icons.more_horiz),
+                    color: Theme.of(context)
+                        .extension<CustomColors>()!
+                        .textSecondary,
+                    onPressed: () => _showActions(context),
                   ),
               ],
             ),
-          ),
-          _buildStatus(context, status),
-          if (isTablet(context))
-            IconButton(
-              icon: const Icon(Icons.more_horiz),
-              color: Theme.of(context).extension<CustomColors>()!.textSecondary,
-              onPressed: () {
-                showActions(
-                  context,
-                  ResourcesListItemActions(
-                    name: name,
-                    namespace: namespace,
-                    resource: resource,
-                    item: item,
-                  ),
-                );
-              },
-            ),
-        ],
-      ),
     );
   }
 }
