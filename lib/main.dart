@@ -7,9 +7,11 @@ import 'package:kubenav/repositories/portforwarding_repository.dart';
 import 'package:kubenav/repositories/sponsor_repository.dart';
 import 'package:kubenav/repositories/terminal_repository.dart';
 import 'package:kubenav/repositories/theme_repository.dart';
+import 'package:kubenav/utils/navigate.dart';
 import 'package:kubenav/utils/storage.dart';
 import 'package:kubenav/utils/themes.dart';
 import 'package:kubenav/widgets/home/home.dart';
+import 'package:kubenav/widgets/shared/app_tablet_layout_widget.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -57,6 +59,7 @@ class AppMaterialApp extends StatelessWidget {
       visible: false,
       child: MaterialApp(
         title: 'kubenav',
+        navigatorKey: navigatorKey,
         theme: lightTheme,
         darkTheme: darkTheme,
         themeMode: themeRepository.themeMode,
@@ -67,7 +70,9 @@ class AppMaterialApp extends StatelessWidget {
         // to these widgets, until they are migrated to package:material_ui.
         builder: (BuildContext context, Widget? child) {
           // ignore: deprecated_member_use
-          return MaterialUiCompatibilityBridge(child: child!);
+          return MaterialUiCompatibilityBridge(
+            child: AppTabletLayoutWidget(child: child!),
+          );
         },
         home: const Home(),
       ),

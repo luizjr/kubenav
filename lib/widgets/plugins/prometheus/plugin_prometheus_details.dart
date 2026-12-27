@@ -7,6 +7,7 @@ import 'package:kubenav/repositories/app_repository.dart';
 import 'package:kubenav/repositories/clusters_repository.dart';
 import 'package:kubenav/services/kubernetes_service.dart';
 import 'package:kubenav/utils/constants.dart';
+import 'package:kubenav/utils/helpers.dart';
 import 'package:kubenav/widgets/shared/app_bottom_navigation_bar_widget.dart';
 import 'package:kubenav/widgets/shared/app_error_widget.dart';
 import 'package:kubenav/widgets/shared/app_floating_action_buttons_widget.dart';
@@ -101,8 +102,11 @@ class _PluginPrometheusDetailsState extends State<PluginPrometheusDetails> {
 
     return Scaffold(
       appBar: AppBar(
-        centerTitle: true,
+        centerTitle: !isTablet(context),
         title: Column(
+          crossAxisAlignment: isTablet(context)
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.center,
           children: [
             Text(
               Characters(widget.name)

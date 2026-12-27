@@ -29,7 +29,8 @@ class AppResourceActionsModel {
 /// widget can also be used via different [mode]s, so that we can reuse the same
 /// actions in different places of the UI. The following modes are supported:
 ///
-/// - `header`: The widget can be used as a header on a page
+/// - `header`: The widget can be used as a header on a page. On tablets the
+///   actions are rendered as a row of buttons.
 /// - `actions`: The actions will be shown via an [AppActionsWidget]. When this
 ///   mode is selected we will call `Navigator.pop(context)` before the defined
 ///   `onTap` function of an action to close the actions menu.
@@ -45,6 +46,42 @@ class AppResourceActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (mode == AppResourceActionsMode.header && isTablet(context)) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(Constants.spacingMiddle),
+        child: Wrap(
+          spacing: Constants.spacingSmall,
+          runSpacing: Constants.spacingSmall,
+          children: actions.map((action) {
+            return OutlinedButton.icon(
+              onPressed: action.onTap,
+              icon: Icon(action.icon, size: 20),
+              label: Text(action.title),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Theme.of(context)
+                    .extension<CustomColors>()!
+                    .textPrimary,
+                iconColor: Theme.of(context).colorScheme.primary,
+                minimumSize: const Size(0, 48),
+                side: BorderSide(
+                  color: Theme.of(context)
+                      .extension<CustomColors>()!
+                      .textSecondary
+                      .withValues(alpha: Constants.opacityIcon),
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(
+                    Constants.sizeBorderRadius,
+                  ),
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+      );
+    }
+
     if (mode == AppResourceActionsMode.header) {
       return Container(
         height: actions.length <= 3

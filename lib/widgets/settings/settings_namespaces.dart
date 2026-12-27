@@ -129,7 +129,7 @@ class SettingsNamespaces extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        centerTitle: true,
+        centerTitle: !isTablet(context),
         actions: [
           IconButton(
             icon: const Icon(Icons.add),

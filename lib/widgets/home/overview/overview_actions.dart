@@ -49,27 +49,34 @@ class OverviewActions extends StatelessWidget {
     return AppResourceActions(
       mode: AppResourceActionsMode.header,
       actions: [
-        AppResourceActionsModel(
-          title: 'Resources',
-          icon: CustomIcons.kubernetes,
-          onTap: () {
-            navigate(context, const Resources(), Constants.pageIndexResources);
-          },
-        ),
-        AppResourceActionsModel(
-          title: 'Plugins',
-          icon: Icons.extension,
-          onTap: () {
-            navigate(context, const Plugins(), Constants.pageIndexPlugins);
-          },
-        ),
-        AppResourceActionsModel(
-          title: 'Settings',
-          icon: Icons.settings,
-          onTap: () {
-            navigate(context, const Settings(), Constants.pageIndexSettings);
-          },
-        ),
+        /// On tablets these pages are always accessible via the sidebar.
+        if (!isTablet(context)) ...[
+          AppResourceActionsModel(
+            title: 'Resources',
+            icon: CustomIcons.kubernetes,
+            onTap: () {
+              navigate(
+                context,
+                const Resources(),
+                Constants.pageIndexResources,
+              );
+            },
+          ),
+          AppResourceActionsModel(
+            title: 'Plugins',
+            icon: Icons.extension,
+            onTap: () {
+              navigate(context, const Plugins(), Constants.pageIndexPlugins);
+            },
+          ),
+          AppResourceActionsModel(
+            title: 'Settings',
+            icon: Icons.settings,
+            onTap: () {
+              navigate(context, const Settings(), Constants.pageIndexSettings);
+            },
+          ),
+        ],
         AppResourceActionsModel(
           title: 'Clusters',
           icon: CustomIcons.clusters,

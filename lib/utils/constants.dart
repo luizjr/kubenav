@@ -9,6 +9,11 @@ class Constants {
   static const sizeBorderBlurRadius = 4.0;
   static const sizeBorderSpreadRadius = 1.0;
 
+  static const sizeTabletBreakpoint = 600.0;
+  static const sizeSidebarExpandedBreakpoint = 840.0;
+  static const sizeSidebarExpanded = 280.0;
+  static const sizeSidebarCollapsed = 80.0;
+
   static const spacingExtraSmall = 4.0;
   static const spacingSmall = 8.0;
   static const spacingMiddle = 16.0;

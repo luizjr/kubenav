@@ -234,7 +234,10 @@ class Settings extends StatelessWidget {
     Provider.of<ClustersRepository>(context, listen: true);
 
     return Scaffold(
-      appBar: AppBar(centerTitle: true, title: const Text('Settings')),
+      appBar: AppBar(
+        centerTitle: !isTablet(context),
+        title: const Text('Settings'),
+      ),
       bottomNavigationBar: const AppBottomNavigationBarWidget(),
       floatingActionButton: const AppFloatingActionButtonsWidget(),
       body: SafeArea(

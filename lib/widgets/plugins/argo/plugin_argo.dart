@@ -67,7 +67,10 @@ class PluginArgo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(centerTitle: true, title: const Text('Argo')),
+      appBar: AppBar(
+        centerTitle: !isTablet(context),
+        title: const Text('Argo'),
+      ),
       bottomNavigationBar: const AppBottomNavigationBarWidget(),
       floatingActionButton: const AppFloatingActionButtonsWidget(),
       body: SafeArea(

@@ -22,6 +22,7 @@ import 'package:kubenav/widgets/shared/app_floating_action_buttons_widget.dart';
 import 'package:kubenav/widgets/shared/app_list_item.dart';
 import 'package:kubenav/widgets/shared/app_namespaces_widget.dart';
 import 'package:kubenav/widgets/shared/app_resource_actions.dart';
+import 'package:kubenav/widgets/shared/app_responsive_list_widget.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -199,7 +200,7 @@ class _ResourcesListState extends State<ResourcesList> {
 
     return Scaffold(
       appBar: AppBar(
-        centerTitle: true,
+        centerTitle: !isTablet(context),
 
         /// When the resource we should diplay has the namespaced scope and when
         /// the user doesn't provided a selector we shown an button where the
@@ -229,6 +230,9 @@ class _ResourcesListState extends State<ResourcesList> {
         /// namespace for the selector we also show 'All Namespaces' as the
         /// subtitle.
         title: Column(
+          crossAxisAlignment: isTablet(context)
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.center,
           children: [
             Text(
               Characters(widget.resource.plural)
@@ -341,6 +345,15 @@ class _ResourcesListState extends State<ResourcesList> {
                             snapshot.data!,
                           );
 
+                          /// On tablets the filter is rendered on the same
+                          /// background as the content, so that we can not use
+                          /// the color for the primary background.
+                          final filterColor = isTablet(context)
+                              ? Theme.of(context)
+                                    .extension<CustomColors>()!
+                                    .textSecondary
+                              : Theme.of(context).colorScheme.onPrimary;
+
                           return Wrap(
                             children: [
                               Container(
@@ -350,20 +363,16 @@ class _ResourcesListState extends State<ResourcesList> {
                                   left: Constants.spacingMiddle,
                                   right: Constants.spacingMiddle,
                                 ),
-                                color: Theme.of(context).colorScheme.primary,
+                                color: isTablet(context)
+                                    ? Theme.of(context).colorScheme.surface
+                                    : Theme.of(context).colorScheme.primary,
                                 child: Row(
                                   children: [
                                     Expanded(
                                       child: TextField(
                                         controller: _filterController,
-                                        style: TextStyle(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .onPrimary,
-                                        ),
-                                        cursorColor: Theme.of(context)
-                                            .colorScheme
-                                            .onPrimary,
+                                        style: TextStyle(color: filterColor),
+                                        cursorColor: filterColor,
                                         keyboardType: TextInputType.text,
                                         autocorrect: false,
                                         enableSuggestions: false,
@@ -372,17 +381,13 @@ class _ResourcesListState extends State<ResourcesList> {
                                           border: const OutlineInputBorder(),
                                           enabledBorder: OutlineInputBorder(
                                             borderSide: BorderSide(
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .onPrimary,
+                                              color: filterColor,
                                               width: 0.0,
                                             ),
                                           ),
                                           focusedBorder: OutlineInputBorder(
                                             borderSide: BorderSide(
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .onPrimary,
+                                              color: filterColor,
                                               width: 0.0,
                                             ),
                                           ),
@@ -391,9 +396,7 @@ class _ResourcesListState extends State<ResourcesList> {
                                             8,
                                           ),
                                           hintStyle: TextStyle(
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .onPrimary,
+                                            color: filterColor,
                                           ),
                                           hintText: 'Filter...',
                                           suffixIcon: IconButton(
@@ -402,9 +405,7 @@ class _ResourcesListState extends State<ResourcesList> {
                                             },
                                             icon: Icon(
                                               Icons.clear,
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .onPrimary,
+                                              color: filterColor,
                                             ),
                                           ),
                                         ),
@@ -436,17 +437,7 @@ class _ResourcesListState extends State<ResourcesList> {
                                   top: Constants.spacingMiddle,
                                   bottom: Constants.spacingMiddle,
                                 ),
-                                child: ListView.separated(
-                                  shrinkWrap: true,
-                                  physics: const NeverScrollableScrollPhysics(),
-                                  padding: const EdgeInsets.only(
-                                    right: Constants.spacingMiddle,
-                                    left: Constants.spacingMiddle,
-                                  ),
-                                  separatorBuilder: (context, index) =>
-                                      const SizedBox(
-                                        height: Constants.spacingMiddle,
-                                      ),
+                                child: AppResponsiveListWidget(
                                   itemCount: filteredItems.length,
                                   itemBuilder: (context, index) {
                                     return widget.resource.listItemBuilder(
@@ -614,7 +605,9 @@ class ResourcesListStatus extends StatelessWidget {
       onSelected: selectStatus,
       icon: Icon(
         Icons.filter_list,
-        color: Theme.of(context).colorScheme.onPrimary,
+        color: isTablet(context)
+            ? Theme.of(context).extension<CustomColors>()!.textSecondary
+            : Theme.of(context).colorScheme.onPrimary,
       ),
       itemBuilder: (BuildContext context) => <PopupMenuEntry<ResourceStatus>>[
         PopupMenuItem<ResourceStatus>(
@@ -692,6 +685,22 @@ class ResourcesListItem extends StatelessWidget {
     return Container();
   }
 
+  /// [_buildDetails] is a helper function to display the [details] of the
+  /// resource. On phones they are shown below each other, on tablets they are
+  /// shown next to each other as long as there is enough space.
+  List<Widget> _buildDetails(BuildContext context) {
+    return List.generate(details.length, (index) {
+      return Text(
+        Characters(details[index])
+            .replaceAll(Characters(''), Characters('\u{200B}'))
+            .toString(),
+        overflow: TextOverflow.ellipsis,
+        maxLines: 1,
+        style: secondaryTextStyle(context),
+      );
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return AppListItem(
@@ -752,24 +761,37 @@ class ResourcesListItem extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: primaryTextStyle(context),
                 ),
-                Column(
-                  mainAxisAlignment: MainAxisAlignment.start,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: List.generate(details.length, (index) {
-                    return Text(
-                      Characters(details[index])
-                          .replaceAll(Characters(''), Characters('\u{200B}'))
-                          .toString(),
-                      overflow: TextOverflow.ellipsis,
-                      maxLines: 1,
-                      style: secondaryTextStyle(context),
-                    );
-                  }),
-                ),
+                if (isTablet(context))
+                  Wrap(
+                    spacing: Constants.spacingMiddle,
+                    children: _buildDetails(context),
+                  )
+                else
+                  Column(
+                    mainAxisAlignment: MainAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: _buildDetails(context),
+                  ),
               ],
             ),
           ),
           _buildStatus(context, status),
+          if (isTablet(context))
+            IconButton(
+              icon: const Icon(Icons.more_horiz),
+              color: Theme.of(context).extension<CustomColors>()!.textSecondary,
+              onPressed: () {
+                showActions(
+                  context,
+                  ResourcesListItemActions(
+                    name: name,
+                    namespace: namespace,
+                    resource: resource,
+                    item: item,
+                  ),
+                );
+              },
+            ),
         ],
       ),
     );

@@ -2,6 +2,7 @@ import 'package:kubenav/repositories/app_repository.dart';
 import 'package:kubenav/repositories/clusters_repository.dart';
 import 'package:kubenav/utils/constants.dart';
 import 'package:kubenav/utils/custom_icons.dart';
+import 'package:kubenav/utils/helpers.dart';
 import 'package:kubenav/utils/showmodal.dart';
 import 'package:kubenav/widgets/home/overview/overview_actions.dart';
 import 'package:kubenav/widgets/home/overview/overview_events.dart';
@@ -65,7 +66,7 @@ class HomeOverview extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        centerTitle: true,
+        centerTitle: !isTablet(context),
         actions: [
           IconButton(
             icon: const Icon(CustomIcons.clusters),
@@ -79,6 +80,9 @@ class HomeOverview extends StatelessWidget {
           child: Icon(CustomIcons.kubenav, size: 42),
         ),
         title: Column(
+          crossAxisAlignment: isTablet(context)
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.center,
           children: [
             const Text(
               'kubenav',

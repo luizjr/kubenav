@@ -130,7 +130,7 @@ class Resources extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        centerTitle: true,
+        centerTitle: !isTablet(context),
         actions: [
           IconButton(
             icon: const Icon(CustomIcons.clusters),
@@ -140,6 +140,9 @@ class Resources extends StatelessWidget {
           ),
         ],
         title: Column(
+          crossAxisAlignment: isTablet(context)
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.center,
           children: [
             const Text(
               'Resources',

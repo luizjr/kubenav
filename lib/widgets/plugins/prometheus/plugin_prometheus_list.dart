@@ -165,7 +165,7 @@ class _PluginPrometheusListState extends State<PluginPrometheusList> {
 
     return Scaffold(
       appBar: AppBar(
-        centerTitle: true,
+        centerTitle: !isTablet(context),
         actions: [
           IconButton(
             icon: const Icon(CustomIcons.namespaces),
@@ -175,6 +175,9 @@ class _PluginPrometheusListState extends State<PluginPrometheusList> {
           ),
         ],
         title: Column(
+          crossAxisAlignment: isTablet(context)
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.center,
           children: [
             Text(
               Characters('Prometheus Dashboards')

@@ -156,7 +156,7 @@ class Plugins extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        centerTitle: true,
+        centerTitle: !isTablet(context),
         actions: [
           IconButton(
             icon: const Icon(CustomIcons.clusters),
@@ -167,6 +167,9 @@ class Plugins extends StatelessWidget {
         ],
         automaticallyImplyLeading: false,
         title: Column(
+          crossAxisAlignment: isTablet(context)
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.center,
           children: [
             const Text(
               'Plugins',

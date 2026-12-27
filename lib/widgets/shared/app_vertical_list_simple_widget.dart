@@ -1,6 +1,7 @@
 import 'package:kubenav/utils/constants.dart';
 import 'package:kubenav/utils/helpers.dart';
 import 'package:kubenav/widgets/shared/app_list_item.dart';
+import 'package:kubenav/widgets/shared/app_responsive_list_widget.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// [AppVerticalListSimpleModel] represents a single item in the
@@ -43,21 +44,11 @@ class AppVerticalListSimpleWidget extends StatelessWidget {
             ],
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.only(
-            left: Constants.spacingMiddle,
-            right: Constants.spacingMiddle,
-          ),
-          child: ListView.separated(
-            physics: const NeverScrollableScrollPhysics(),
-            shrinkWrap: true,
-            separatorBuilder: (context, index) =>
-                const SizedBox(height: Constants.spacingMiddle),
-            itemCount: items.length,
-            itemBuilder: (context, index) => AppListItem(
-              onTap: items[index].onTap,
-              child: Row(children: items[index].children),
-            ),
+        AppResponsiveListWidget(
+          itemCount: items.length,
+          itemBuilder: (context, index) => AppListItem(
+            onTap: items[index].onTap,
+            child: Row(children: items[index].children),
           ),
         ),
       ],

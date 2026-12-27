@@ -103,7 +103,10 @@ class SettingsHelp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(centerTitle: true, title: const Text('Help')),
+      appBar: AppBar(
+        centerTitle: !isTablet(context),
+        title: const Text('Help'),
+      ),
       bottomNavigationBar: const AppBottomNavigationBarWidget(),
       floatingActionButton: const AppFloatingActionButtonsWidget(),
       body: SafeArea(

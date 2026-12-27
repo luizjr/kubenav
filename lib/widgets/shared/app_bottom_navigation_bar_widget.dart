@@ -1,6 +1,7 @@
 import 'package:kubenav/repositories/app_repository.dart';
 import 'package:kubenav/utils/constants.dart';
 import 'package:kubenav/utils/custom_icons.dart';
+import 'package:kubenav/utils/helpers.dart';
 import 'package:kubenav/utils/navigate.dart';
 import 'package:kubenav/widgets/home/home.dart';
 import 'package:kubenav/widgets/plugins/plugins.dart';
@@ -11,12 +12,19 @@ import 'package:provider/provider.dart';
 
 /// [AppBottomNavigationBarWidget] is the global bottom navigation bar for our
 /// app. It provides easy access to the most important pages of the app and
-/// should be used on every page.
+/// should be used on every page. On tablets it is replaced by the
+/// `AppSidebarWidget`.
 class AppBottomNavigationBarWidget extends StatelessWidget {
   const AppBottomNavigationBarWidget({super.key});
 
   @override
   Widget build(BuildContext context) {
+    /// On tablets the sidebar is used for the navigation. We only have to
+    /// reserve the space for the system navigation at the bottom of the screen.
+    if (isTablet(context)) {
+      return SizedBox(height: MediaQuery.paddingOf(context).bottom);
+    }
+
     /// Normally we should always use `listen: true` when a repository is used in
     /// the build function. In this case it is not necessary, because we we send
     /// the user to another page via the `navigate` function, which rebuilds the

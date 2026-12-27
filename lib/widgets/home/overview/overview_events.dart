@@ -11,6 +11,7 @@ import 'package:kubenav/widgets/resources/resources/resources.dart';
 import 'package:kubenav/widgets/resources/resources/resources_events.dart';
 import 'package:kubenav/widgets/resources/resources_list.dart';
 import 'package:kubenav/widgets/shared/app_error_widget.dart';
+import 'package:kubenav/widgets/shared/app_responsive_list_widget.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -190,15 +191,7 @@ class _OverviewEventsState extends State<OverviewEvents> {
                 }
 
                 return buildContainer(
-                  ListView.separated(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    padding: const EdgeInsets.only(
-                      right: Constants.spacingMiddle,
-                      left: Constants.spacingMiddle,
-                    ),
-                    separatorBuilder: (context, index) =>
-                        const SizedBox(height: Constants.spacingMiddle),
+                  AppResponsiveListWidget(
                     itemCount: snapshot.data!.length,
                     itemBuilder: (context, index) {
                       return buildEventItem(snapshot.data![index]);

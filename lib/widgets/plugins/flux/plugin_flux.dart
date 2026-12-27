@@ -67,7 +67,10 @@ class PluginFlux extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(centerTitle: true, title: const Text('Flux')),
+      appBar: AppBar(
+        centerTitle: !isTablet(context),
+        title: const Text('Flux'),
+      ),
       bottomNavigationBar: const AppBottomNavigationBarWidget(),
       floatingActionButton: const AppFloatingActionButtonsWidget(),
       body: SafeArea(

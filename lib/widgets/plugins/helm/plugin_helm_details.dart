@@ -255,8 +255,11 @@ class _PluginHelmDetailsState extends State<PluginHelmDetails> {
 
     return Scaffold(
       appBar: AppBar(
-        centerTitle: true,
+        centerTitle: !isTablet(context),
         title: Column(
+          crossAxisAlignment: isTablet(context)
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.center,
           children: [
             Text(
               Characters('${widget.name} v${widget.version}')

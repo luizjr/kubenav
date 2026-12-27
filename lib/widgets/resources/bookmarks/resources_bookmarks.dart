@@ -127,7 +127,10 @@ class _ResourcesBookmarksState extends State<ResourcesBookmarks> {
     );
 
     return Scaffold(
-      appBar: AppBar(centerTitle: true, title: const Text('Bookmarks')),
+      appBar: AppBar(
+        centerTitle: !isTablet(context),
+        title: const Text('Bookmarks'),
+      ),
       bottomNavigationBar: const AppBottomNavigationBarWidget(),
       floatingActionButton: const AppFloatingActionButtonsWidget(),
       body: SafeArea(

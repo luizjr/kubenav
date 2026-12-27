@@ -210,7 +210,7 @@ class _PluginHelmListState extends State<PluginHelmList> {
 
     return Scaffold(
       appBar: AppBar(
-        centerTitle: true,
+        centerTitle: !isTablet(context),
         actions: [
           IconButton(
             icon: const Icon(CustomIcons.namespaces),
@@ -220,6 +220,9 @@ class _PluginHelmListState extends State<PluginHelmList> {
           ),
         ],
         title: Column(
+          crossAxisAlignment: isTablet(context)
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.center,
           children: [
             Text(
               Characters('Helm Charts')

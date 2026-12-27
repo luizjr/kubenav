@@ -63,7 +63,7 @@ class _ResetState extends State<Reset> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        centerTitle: true,
+        centerTitle: !isTablet(context),
         automaticallyImplyLeading: false,
         title: Text(
           'kubenav',

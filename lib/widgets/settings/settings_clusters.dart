@@ -112,7 +112,10 @@ class _SettingsClustersState extends State<SettingsClusters> {
     );
 
     return Scaffold(
-      appBar: AppBar(centerTitle: true, title: const Text('Clusters')),
+      appBar: AppBar(
+        centerTitle: !isTablet(context),
+        title: const Text('Clusters'),
+      ),
       bottomNavigationBar: const AppBottomNavigationBarWidget(),
       floatingActionButton: const AppFloatingActionButtonsWidget(),
       body: SafeArea(

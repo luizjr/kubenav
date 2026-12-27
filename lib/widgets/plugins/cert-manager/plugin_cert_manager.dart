@@ -67,7 +67,10 @@ class PluginCertManager extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(centerTitle: true, title: const Text('cert-manager')),
+      appBar: AppBar(
+        centerTitle: !isTablet(context),
+        title: const Text('cert-manager'),
+      ),
       bottomNavigationBar: const AppBottomNavigationBarWidget(),
       floatingActionButton: const AppFloatingActionButtonsWidget(),
       body: SafeArea(

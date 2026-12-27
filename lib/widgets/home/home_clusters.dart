@@ -45,7 +45,10 @@ class _HomeClustersState extends State<HomeClusters> {
     );
 
     return Scaffold(
-      appBar: AppBar(centerTitle: true, title: const Text('Select Cluster')),
+      appBar: AppBar(
+        centerTitle: !isTablet(context),
+        title: const Text('Select Cluster'),
+      ),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(Constants.spacingMiddle),

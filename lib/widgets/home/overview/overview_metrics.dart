@@ -44,13 +44,36 @@ class OverviewMetrics extends StatelessWidget {
             Radius.circular(Constants.sizeBorderRadius),
           ),
         ),
-        child: Column(
-          children: [
-            Icon(icon, color: Theme.of(context).colorScheme.primary, size: 64),
-            const SizedBox(height: Constants.spacingSmall),
-            Text(title, style: primaryTextStyle(context)),
-          ],
-        ),
+        child: isTablet(context)
+            ? Row(
+                children: [
+                  Icon(
+                    icon,
+                    color: Theme.of(context).colorScheme.primary,
+                    size: 32,
+                  ),
+                  const SizedBox(width: Constants.spacingMiddle),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: primaryTextStyle(context),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              )
+            : Column(
+                children: [
+                  Icon(
+                    icon,
+                    color: Theme.of(context).colorScheme.primary,
+                    size: 64,
+                  ),
+                  const SizedBox(height: Constants.spacingSmall),
+                  Text(title, style: primaryTextStyle(context)),
+                ],
+              ),
       ),
     );
   }
@@ -66,6 +89,18 @@ class OverviewMetrics extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cards = [
+      buildCard(context, 'CPU', Icons.bar_chart, () {
+        showMetrics(context, MetricType.cpu, Icons.bar_chart);
+      }),
+      buildCard(context, 'Memory', Icons.area_chart, () {
+        showMetrics(context, MetricType.memory, Icons.area_chart);
+      }),
+      buildCard(context, 'Pods', Icons.pie_chart, () {
+        showMetrics(context, MetricType.pods, Icons.pie_chart);
+      }),
+    ];
+
     return Column(
       children: [
         Padding(
@@ -86,22 +121,15 @@ class OverviewMetrics extends StatelessWidget {
             left: Constants.spacingMiddle,
             right: Constants.spacingMiddle,
           ),
-          child: Row(
-            mainAxisAlignment: isTablet(context)
-                ? MainAxisAlignment.spaceEvenly
-                : MainAxisAlignment.spaceBetween,
-            children: [
-              buildCard(context, 'CPU', Icons.bar_chart, () {
-                showMetrics(context, MetricType.cpu, Icons.bar_chart);
-              }),
-              buildCard(context, 'Memory', Icons.area_chart, () {
-                showMetrics(context, MetricType.memory, Icons.area_chart);
-              }),
-              buildCard(context, 'Pods', Icons.pie_chart, () {
-                showMetrics(context, MetricType.pods, Icons.pie_chart);
-              }),
-            ],
-          ),
+          child: isTablet(context)
+              ? Row(
+                  spacing: Constants.spacingMiddle,
+                  children: cards.map((card) => Expanded(child: card)).toList(),
+                )
+              : Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: cards,
+                ),
         ),
       ],
     );

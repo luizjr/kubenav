@@ -142,7 +142,10 @@ class SettingsProviders extends StatelessWidget {
     );
 
     return Scaffold(
-      appBar: AppBar(centerTitle: true, title: const Text('Providers')),
+      appBar: AppBar(
+        centerTitle: !isTablet(context),
+        title: const Text('Providers'),
+      ),
       bottomNavigationBar: const AppBottomNavigationBarWidget(),
       floatingActionButton: const AppFloatingActionButtonsWidget(),
       body: SafeArea(

@@ -188,10 +188,15 @@ class DetailsItem extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.start,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      '${filteredDetails[index].name}:',
-                      style: primaryTextStyle(context, size: 14),
-                      maxLines: 2,
+                    /// On tablets all names have the same width, so that the
+                    /// values are aligned below each other.
+                    SizedBox(
+                      width: isTablet(context) ? 200 : null,
+                      child: Text(
+                        '${filteredDetails[index].name}:',
+                        style: primaryTextStyle(context, size: 14),
+                        maxLines: 2,
+                      ),
                     ),
                     const SizedBox(width: Constants.spacingSmall),
                     _buildValue(

@@ -79,10 +79,12 @@ String generateRandomString(int len) {
   return List.generate(len, (index) => chars[r.nextInt(chars.length)]).join();
 }
 
-/// [isTablet] returns `true` if the current screen size is is a table. For that
-/// we check if the width of the screen is greater than 600.
+/// [isTablet] returns `true` if the app is running on a tablet. For that we
+/// check the shortest side of the screen, because the width would also be large
+/// enough on a phone in landscape mode.
 bool isTablet(BuildContext context) {
-  return MediaQuery.of(context).size.width > 600;
+  return MediaQuery.sizeOf(context).shortestSide >=
+      Constants.sizeTabletBreakpoint;
 }
 
 Future<void> hapticFeedback() async {
