@@ -28,6 +28,7 @@ import 'package:kubenav/widgets/resources/actions/node_uncordon.dart';
 import 'package:kubenav/widgets/resources/actions/restart_resource.dart';
 import 'package:kubenav/widgets/resources/actions/scale_resource.dart';
 import 'package:kubenav/widgets/resources/actions/show_yaml.dart';
+import 'package:kubenav/widgets/resources/helpers/resource_status.dart';
 import 'package:kubenav/widgets/resources/resources/resources.dart';
 import 'package:kubenav/widgets/resources/resources/resources_certificatesigningrequests.dart';
 import 'package:kubenav/widgets/resources/resources/resources_cronjobs.dart';
@@ -103,6 +104,7 @@ List<AppResourceActionsModel> resourceDetailsActions(
     AppResourceActionsModel(
       title: 'Delete',
       icon: Icons.delete,
+      isSecondary: true,
       onTap: () {
         showModal(
           context,
@@ -118,6 +120,7 @@ List<AppResourceActionsModel> resourceDetailsActions(
       AppResourceActionsModel(
         title: 'Evict',
         icon: Icons.delete_forever,
+        isSecondary: true,
         onTap: () {
           showModal(
             context,
@@ -166,6 +169,7 @@ List<AppResourceActionsModel> resourceDetailsActions(
               -1
           ? Icons.bookmark
           : Icons.bookmark_border,
+      isSecondary: true,
       onTap: () {
         final bookmarkIndex = bookmarksRepository.isBookmarked(
           BookmarkType.details,
@@ -538,6 +542,40 @@ class _ResourcesDetailsState extends State<ResourcesDetails> {
     return compute(widget.resource.decodeItem, result);
   }
 
+  /// [_buildTabletTitle] builds the title for the app bar on tablets. There is
+  /// enough space to also show the kind and the status of the resource.
+  Widget _buildTabletTitle(BuildContext context) {
+    return Row(
+      children: [
+        Flexible(
+          child: Text(
+            '${widget.resource.singular}: ${widget.name}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w500),
+          ),
+        ),
+        if (widget.resource.getStatus != null)
+          FutureBuilder(
+            future: _futureFetchItem,
+            builder: (BuildContext context, AsyncSnapshot<dynamic> snapshot) {
+              if (snapshot.connectionState != ConnectionState.done ||
+                  snapshot.data == null) {
+                return const SizedBox.shrink();
+              }
+
+              final (text, status) = widget.resource.getStatus!(snapshot.data);
+
+              return Padding(
+                padding: const EdgeInsets.only(left: Constants.spacingMiddle),
+                child: ResourceStatusChip(text: text, status: status),
+              );
+            },
+          ),
+      ],
+    );
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -553,35 +591,34 @@ class _ResourcesDetailsState extends State<ResourcesDetails> {
     return Scaffold(
       appBar: AppBar(
         centerTitle: !isTablet(context),
-        title: Column(
-          crossAxisAlignment: isTablet(context)
-              ? CrossAxisAlignment.start
-              : CrossAxisAlignment.center,
-          children: [
-            Text(
-              Characters(widget.name)
-                  .replaceAll(Characters(''), Characters('\u{200B}'))
-                  .toString(),
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w500,
-                overflow: TextOverflow.ellipsis,
+        title: isTablet(context)
+            ? _buildTabletTitle(context)
+            : Column(
+                children: [
+                  Text(
+                    Characters(widget.name)
+                        .replaceAll(Characters(''), Characters('\u{200B}'))
+                        .toString(),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w500,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Text(
+                    Characters(widget.namespace ?? 'No Namespace')
+                        .replaceAll(Characters(''), Characters('\u{200B}'))
+                        .toString(),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.normal,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
               ),
-            ),
-            Text(
-              Characters(widget.namespace ?? 'No Namespace')
-                  .replaceAll(Characters(''), Characters('\u{200B}'))
-                  .toString(),
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.normal,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
       ),
       bottomNavigationBar: const AppBottomNavigationBarWidget(),
       floatingActionButton: const AppFloatingActionButtonsWidget(),

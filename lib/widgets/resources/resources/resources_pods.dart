@@ -19,16 +19,21 @@ import 'package:kubenav/utils/themes.dart';
 import 'package:kubenav/widgets/resources/helpers/details_item.dart';
 import 'package:kubenav/widgets/resources/helpers/details_item_conditions.dart';
 import 'package:kubenav/widgets/resources/helpers/details_item_metadata.dart';
+import 'package:kubenav/widgets/resources/helpers/details_item_tags.dart';
 import 'package:kubenav/widgets/resources/helpers/details_resources_preview.dart';
 import 'package:kubenav/widgets/resources/helpers/list_item_summary.dart';
+import 'package:kubenav/widgets/resources/helpers/resource_status.dart';
 import 'package:kubenav/widgets/resources/resources/resources.dart';
 import 'package:kubenav/widgets/resources/resources/resources_events.dart';
 import 'package:kubenav/widgets/resources/resources/resources_nodes.dart';
+import 'package:kubenav/widgets/resources/resources/resources_serviceaccounts.dart';
 import 'package:kubenav/widgets/resources/resources_details.dart';
 import 'package:kubenav/widgets/resources/resources_list.dart';
 import 'package:kubenav/widgets/shared/app_bottom_sheet_widget.dart';
 import 'package:kubenav/widgets/shared/app_horizontal_list_cards_widget.dart';
+import 'package:kubenav/widgets/shared/app_list_item.dart';
 import 'package:kubenav/widgets/shared/app_prometheus_charts_widget.dart';
+import 'package:kubenav/widgets/shared/app_responsive_list_widget.dart';
 import 'package:kubenav/widgets/shared/app_vertical_list_simple_widget.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -109,7 +114,7 @@ final resourcePod = Resource(
             age: getAge(item.metadata?.creationTimestamp),
             ready: podDetails.ready,
             restarts: podDetails.restarts,
-            usage: _getUsage(item, listItem.metrics),
+            usage: _getUsage(item.spec?.containers ?? [], listItem.metrics),
           ),
         );
       },
@@ -131,6 +136,10 @@ final resourcePod = Resource(
 
         return PodItem(resource: resource, pod: item);
       },
+  getStatus: (dynamic item) {
+    final podDetails = _getPodDetails(item as IoK8sApiCoreV1Pod);
+    return (podDetails.statusText, podDetails.status);
+  },
 );
 
 class PodItem extends StatelessWidget {
@@ -227,28 +236,292 @@ class PodItem extends StatelessWidget {
     }
   }
 
+  /// [_buildEvents] shows the events for the Pod.
+  Widget _buildEvents() {
+    return DetailsResourcesPreview(
+      resource: resourceEvent,
+      namespace: pod.metadata?.namespace,
+      selector: 'fieldSelector=involvedObject.name=${pod.metadata?.name ?? ''}',
+      filter: null,
+    );
+  }
+
+  /// [_buildCharts] shows the Prometheus charts for the Pod.
+  Widget _buildCharts() {
+    return AppPrometheusChartsWidget(
+      item: pod,
+      toJson: resource.toJson,
+      defaultCharts: [
+        Chart(
+          title: 'CPU Usage',
+          unit: 'm',
+          queries: [
+            Query(
+              query: '(sum(rate(container_cpu_usage_seconds_total{namespace="{{with .metadata}}{{with .namespace}}{{.}}{{end}}{{end}}", pod="{{with .metadata}}{{with .name}}{{.}}{{end}}{{end}}", container!="", container!="POD"}[2m])) by (container)) * 1000',
+              label: 'Usage {{ .container }}',
+            ),
+            Query(
+              query: '(sum(kube_pod_container_resource_requests{namespace="{{with .metadata}}{{with .namespace}}{{.}}{{end}}{{end}}", pod="{{with .metadata}}{{with .name}}{{.}}{{end}}{{end}}", resource="cpu", container!="", container!="POD"}) by (container)) * 1000',
+              label: 'Requests {{ .container }}',
+            ),
+            Query(
+              query: '(sum(kube_pod_container_resource_limits{namespace="{{with .metadata}}{{with .namespace}}{{.}}{{end}}{{end}}", pod="{{with .metadata}}{{with .name}}{{.}}{{end}}{{end}}", resource="cpu", container!="", container!="POD"}) by (container)) * 1000',
+              label: 'Limits {{ .container }}',
+            ),
+          ],
+        ),
+        Chart(
+          title: 'Memory Usage',
+          unit: 'MiB',
+          queries: [
+            Query(
+              query: '(sum(container_memory_working_set_bytes{namespace="{{with .metadata}}{{with .namespace}}{{.}}{{end}}{{end}}", pod="{{with .metadata}}{{with .name}}{{.}}{{end}}{{end}}", container!="", container!="POD"}) by (container)) / 1024 / 1024',
+              label: 'Usage {{ .container }}',
+            ),
+            Query(
+              query: '(sum(kube_pod_container_resource_requests{namespace="{{with .metadata}}{{with .namespace}}{{.}}{{end}}{{end}}", pod="{{with .metadata}}{{with .name}}{{.}}{{end}}{{end}}", resource="memory", container!="", container!="POD"}) by (container)) / 1024 / 1024',
+              label: 'Requests {{ .container }}',
+            ),
+            Query(
+              query: '(sum(kube_pod_container_resource_limits{namespace="{{with .metadata}}{{with .namespace}}{{.}}{{end}}{{end}}", pod="{{with .metadata}}{{with .name}}{{.}}{{end}}{{end}}", resource="memory", container!="", container!="POD"}) by (container)) / 1024 / 1024',
+              label: 'Limits {{ .container }}',
+            ),
+          ],
+        ),
+        Chart(
+          title: 'Network I/O',
+          unit: 'MiB',
+          queries: [
+            Query(
+              query: 'sum(rate(container_network_receive_bytes_total{namespace="{{with .metadata}}{{with .namespace}}{{.}}{{end}}{{end}}", pod="{{with .metadata}}{{with .name}}{{.}}{{end}}{{end}}"}[2m])) by (pod) / 1024 / 1024',
+              label: 'Received',
+            ),
+            Query(
+              query: '-sum(rate(container_network_transmit_bytes_total{namespace="{{with .metadata}}{{with .namespace}}{{.}}{{end}}{{end}}", pod="{{with .metadata}}{{with .name}}{{.}}{{end}}{{end}}"}[2m])) by (pod) / 1024 / 1024',
+              label: 'Transmitted',
+            ),
+          ],
+        ),
+        Chart(
+          title: 'Restarts',
+          unit: '',
+          queries: [
+            Query(
+              query: 'sum(kube_pod_container_status_restarts_total{namespace="{{with .metadata}}{{with .namespace}}{{.}}{{end}}{{end}}", pod="{{with .metadata}}{{with .name}}{{.}}{{end}}{{end}}", container!="", container!="POD"}) by (container)',
+              label: '{{ .container }}',
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// [_buildTabletSummary] shows the status and the configuration of the Pod on
+  /// tablets, including the usage of all containers.
+  Widget _buildTabletSummary(
+    BuildContext context,
+    List<ApisMetricsV1beta1PodMetricsItemContainer> containerMetrics,
+  ) {
+    final customColors = Theme.of(context).extension<CustomColors>()!;
+    final podDetails = _getPodDetails(pod);
+    final ports = _getPorts(pod);
+    final conditions = _getConditions(pod);
+    final hasRestarts = (int.tryParse(podDetails.restarts) ?? 0) > 0;
+    final hasMultipleContainers =
+        (pod.spec?.containers.length ?? 0) +
+            (pod.spec?.initContainers?.length ?? 0) >
+        1;
+
+    return DetailsItem(
+      title: null,
+      details: [
+        DetailsItemModel(
+          name: 'Status',
+          values: Wrap(
+            spacing: Constants.spacingMiddle,
+            children: [
+              Text(
+                podDetails.statusText,
+                style: secondaryTextStyle(
+                  context,
+                  color: getResourceStatusColor(context, podDetails.status),
+                ),
+              ),
+              ListItemInfo(
+                icon: Icons.check_circle_outline,
+                text: '${podDetails.ready} ready',
+                semanticsLabel: 'Containers',
+              ),
+              ListItemInfo(
+                icon: Icons.restart_alt,
+                text: podDetails.restarts == '1'
+                    ? '1 restart'
+                    : '${podDetails.restarts} restarts',
+                semanticsLabel: 'Containers',
+                color: hasRestarts ? customColors.warning : null,
+              ),
+            ],
+          ),
+        ),
+        DetailsItemModel(
+          name: 'CPU / Memory',
+          values: ListItemUsageRow(
+            usage: _getUsage(
+              pod.spec?.containers ?? [],
+              _getMetricsForContainers(containerMetrics),
+            ),
+          ),
+        ),
+        DetailsItemModel(
+          name: 'Conditions',
+          values: conditions != null && conditions.isNotEmpty
+              ? DetailsItemConditionsRow(
+                  conditions: conditions,
+                  getColor: (condition) =>
+                      _getConditionColor(context, condition),
+                )
+              : null,
+        ),
+        DetailsItemModel(name: 'Pod IP', values: pod.status?.podIP),
+        DetailsItemModel(
+          name: 'Node',
+          values: pod.spec?.nodeName != null
+              ? [pod.spec?.nodeName, pod.status?.hostIP].nonNulls.join(' / ')
+              : null,
+          onTap: (index) {
+            navigate(
+              context,
+              ResourcesDetails(
+                name: pod.spec?.nodeName ?? '',
+                namespace: null,
+                resource: resourceNode,
+              ),
+            );
+          },
+        ),
+        DetailsItemModel(
+          name: 'Service Account',
+          values: pod.spec?.serviceAccountName,
+          onTap: (index) {
+            navigate(
+              context,
+              ResourcesDetails(
+                name: pod.spec?.serviceAccountName ?? '',
+                namespace: pod.metadata?.namespace,
+                resource: resourceServiceAccount,
+              ),
+            );
+          },
+        ),
+        DetailsItemModel(
+          name: 'Port Forwarding',
+          values: ports?.map(_formatPort).toList(),
+          onTap: (index) {
+            _portForward(
+              context,
+              ports![index].containerName,
+              ports[index].port.containerPort,
+            );
+          },
+        ),
+        DetailsItemModel(
+          name: 'QoS Class',
+          values: pod.status?.qosClass?.value,
+        ),
+        DetailsItemModel(name: 'Priority', values: pod.spec?.priority),
+        DetailsItemModel(
+          name: 'Restart Policy',
+          values: pod.spec?.restartPolicy?.value,
+        ),
+        DetailsItemModel(
+          name: 'Termination Grace Period',
+          values: pod.spec?.terminationGracePeriodSeconds != null
+              ? '${pod.spec!.terminationGracePeriodSeconds}s'
+              : null,
+        ),
+        DetailsItemModel(
+          name: 'Tolerations',
+          values: pod.spec?.tolerations?.map(formatToleration).toList(),
+        ),
+        for (final container in [
+          ...?pod.spec?.initContainers,
+          ...?pod.spec?.containers,
+        ])
+          if (container.env != null && container.env!.isNotEmpty)
+            DetailsItemModel(
+              name: hasMultipleContainers
+                  ? 'Environment Variables (${container.name})'
+                  : 'Environment Variables',
+              values: DetailsItemTags(
+                tags: container.env!.map((env) {
+                  /// The value of a variable can be a secret, so that it is
+                  /// hidden by default. A reference is always shown, because it
+                  /// doesn't contain the value.
+                  if (env.valueFrom == null) {
+                    return DetailsItemHiddenTag(
+                      name: env.name,
+                      value: env.value ?? '',
+                    );
+                  }
+
+                  final text = '${env.name} = ${_getValueFrom(env.valueFrom!)}';
+
+                  return DetailsItemTag(
+                    text: text,
+                    onTap: () =>
+                        showSnackbar(context, 'Environment Variable', text),
+                  );
+                }).toList(),
+              ),
+            ),
+      ],
+    );
+  }
+
+  /// [_buildTablet] shows the details of the Pod on tablets.
+  Widget _buildTablet(BuildContext context) {
+    return Column(
+      children: [
+        DetailsItemMetadata(kind: pod.kind, metadata: pod.metadata),
+        const SizedBox(height: Constants.spacingMiddle),
+        _PodMetricsBuilder(
+          key: ObjectKey(pod),
+          fetchMetrics: () => _fetchMetrics(context),
+          builder: (context, containerMetrics) => Column(
+            children: [
+              _buildTabletSummary(context, containerMetrics),
+              const SizedBox(height: Constants.spacingMiddle),
+              DetailsContainers(
+                initContainers: pod.spec?.initContainers ?? [],
+                containers: pod.spec?.containers ?? [],
+                initContainerStatuses: pod.status?.initContainerStatuses ?? [],
+                containerStatuses: pod.status?.containerStatuses ?? [],
+                containerMetrics: containerMetrics,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: Constants.spacingMiddle),
+        _buildEvents(),
+        const SizedBox(height: Constants.spacingMiddle),
+        _buildCharts(),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (isTablet(context)) {
+      return _buildTablet(context);
+    }
+
     final ports = _getPorts(pod);
     final podDetails = _getPodDetails(pod);
 
     return Column(
       children: [
         DetailsItemMetadata(kind: pod.kind, metadata: pod.metadata),
-        DetailsItemConditions(
-          conditions: pod.status?.conditions
-              ?.map(
-                (e) => IoK8sApimachineryPkgApisMetaV1Condition(
-                  lastTransitionTime: e.lastTransitionTime ?? DateTime.now(),
-                  message: e.message ?? '',
-                  observedGeneration: null,
-                  reason: e.reason ?? '',
-                  status: e.status,
-                  type: e.type,
-                ),
-              )
-              .toList(),
-        ),
+        DetailsItemConditions(conditions: _getConditions(pod)),
         const SizedBox(height: Constants.spacingMiddle),
         DetailsItem(
           title: 'Configuration',
@@ -282,12 +555,7 @@ class PodItem extends StatelessWidget {
             ),
             DetailsItemModel(
               name: 'Ports',
-              values: ports
-                  ?.map(
-                    (port) =>
-                        '${port.containerName}: ${port.port.containerPort}${port.port.protocol?.value != null ? '/${port.port.protocol!.value}' : ''}${port.port.name != null ? ' (${port.port.name})' : ''}',
-                  )
-                  .toList(),
+              values: ports?.map(_formatPort).toList(),
               onTap: (index) {
                 if (ports != null) {
                   _portForward(
@@ -340,81 +608,45 @@ class PodItem extends StatelessWidget {
               },
         ),
         const SizedBox(height: Constants.spacingMiddle),
-        DetailsResourcesPreview(
-          resource: resourceEvent,
-          namespace: pod.metadata?.namespace,
-          selector:
-              'fieldSelector=involvedObject.name=${pod.metadata?.name ?? ''}',
-          filter: null,
-        ),
+        _buildEvents(),
         const SizedBox(height: Constants.spacingMiddle),
-        AppPrometheusChartsWidget(
-          item: pod,
-          toJson: resource.toJson,
-          defaultCharts: [
-            Chart(
-              title: 'CPU Usage',
-              unit: 'm',
-              queries: [
-                Query(
-                  query: '(sum(rate(container_cpu_usage_seconds_total{namespace="{{with .metadata}}{{with .namespace}}{{.}}{{end}}{{end}}", pod="{{with .metadata}}{{with .name}}{{.}}{{end}}{{end}}", container!="", container!="POD"}[2m])) by (container)) * 1000',
-                  label: 'Usage {{ .container }}',
-                ),
-                Query(
-                  query: '(sum(kube_pod_container_resource_requests{namespace="{{with .metadata}}{{with .namespace}}{{.}}{{end}}{{end}}", pod="{{with .metadata}}{{with .name}}{{.}}{{end}}{{end}}", resource="cpu", container!="", container!="POD"}) by (container)) * 1000',
-                  label: 'Requests {{ .container }}',
-                ),
-                Query(
-                  query: '(sum(kube_pod_container_resource_limits{namespace="{{with .metadata}}{{with .namespace}}{{.}}{{end}}{{end}}", pod="{{with .metadata}}{{with .name}}{{.}}{{end}}{{end}}", resource="cpu", container!="", container!="POD"}) by (container)) * 1000',
-                  label: 'Limits {{ .container }}',
-                ),
-              ],
-            ),
-            Chart(
-              title: 'Memory Usage',
-              unit: 'MiB',
-              queries: [
-                Query(
-                  query: '(sum(container_memory_working_set_bytes{namespace="{{with .metadata}}{{with .namespace}}{{.}}{{end}}{{end}}", pod="{{with .metadata}}{{with .name}}{{.}}{{end}}{{end}}", container!="", container!="POD"}) by (container)) / 1024 / 1024',
-                  label: 'Usage {{ .container }}',
-                ),
-                Query(
-                  query: '(sum(kube_pod_container_resource_requests{namespace="{{with .metadata}}{{with .namespace}}{{.}}{{end}}{{end}}", pod="{{with .metadata}}{{with .name}}{{.}}{{end}}{{end}}", resource="memory", container!="", container!="POD"}) by (container)) / 1024 / 1024',
-                  label: 'Requests {{ .container }}',
-                ),
-                Query(
-                  query: '(sum(kube_pod_container_resource_limits{namespace="{{with .metadata}}{{with .namespace}}{{.}}{{end}}{{end}}", pod="{{with .metadata}}{{with .name}}{{.}}{{end}}{{end}}", resource="memory", container!="", container!="POD"}) by (container)) / 1024 / 1024',
-                  label: 'Limits {{ .container }}',
-                ),
-              ],
-            ),
-            Chart(
-              title: 'Network I/O',
-              unit: 'MiB',
-              queries: [
-                Query(
-                  query: 'sum(rate(container_network_receive_bytes_total{namespace="{{with .metadata}}{{with .namespace}}{{.}}{{end}}{{end}}", pod="{{with .metadata}}{{with .name}}{{.}}{{end}}{{end}}"}[2m])) by (pod) / 1024 / 1024',
-                  label: 'Received',
-                ),
-                Query(
-                  query: '-sum(rate(container_network_transmit_bytes_total{namespace="{{with .metadata}}{{with .namespace}}{{.}}{{end}}{{end}}", pod="{{with .metadata}}{{with .name}}{{.}}{{end}}{{end}}"}[2m])) by (pod) / 1024 / 1024',
-                  label: 'Transmitted',
-                ),
-              ],
-            ),
-            Chart(
-              title: 'Restarts',
-              unit: '',
-              queries: [
-                Query(
-                  query: 'sum(kube_pod_container_status_restarts_total{namespace="{{with .metadata}}{{with .namespace}}{{.}}{{end}}{{end}}", pod="{{with .metadata}}{{with .name}}{{.}}{{end}}{{end}}", container!="", container!="POD"}) by (container)',
-                  label: '{{ .container }}',
-                ),
-              ],
-            ),
-          ],
-        ),
+        _buildCharts(),
       ],
+    );
+  }
+}
+
+/// The [_PodMetricsBuilder] fetches the metrics once and passes them to the
+/// [builder]. The [builder] is also called while the metrics are loading, so
+/// that the other details of a Pod are shown immediately.
+class _PodMetricsBuilder extends StatefulWidget {
+  const _PodMetricsBuilder({
+    super.key,
+    required this.fetchMetrics,
+    required this.builder,
+  });
+
+  final Future<List<ApisMetricsV1beta1PodMetricsItemContainer>> Function()
+  fetchMetrics;
+  final Widget Function(
+    BuildContext context,
+    List<ApisMetricsV1beta1PodMetricsItemContainer> containerMetrics,
+  )
+  builder;
+
+  @override
+  State<_PodMetricsBuilder> createState() => _PodMetricsBuilderState();
+}
+
+class _PodMetricsBuilderState extends State<_PodMetricsBuilder> {
+  late final _futureFetchMetrics = widget.fetchMetrics();
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder(
+      future: _futureFetchMetrics,
+      builder: (context, snapshot) =>
+          widget.builder(context, snapshot.data ?? []),
     );
   }
 }
@@ -477,8 +709,97 @@ class DetailsContainers extends StatelessWidget {
     ];
   }
 
+  /// [_showContainer] shows the details of the provided [container].
+  void _showContainer(
+    BuildContext context,
+    String containerType,
+    IoK8sApiCoreV1Container container,
+  ) {
+    showModal(
+      context,
+      DetailsContainer(
+        containerType: containerType,
+        container: container,
+        initContainerStatuses: initContainerStatuses,
+        containerStatuses: containerStatuses,
+        containerMetrics: containerMetrics,
+      ),
+    );
+  }
+
+  /// [_buildTabletList] shows a list of containers with their status and usage
+  /// in the same way as the list of Pods.
+  Widget _buildTabletList(
+    BuildContext context,
+    String containerType,
+    List<IoK8sApiCoreV1Container> containers,
+    List<IoK8sApiCoreV1ContainerStatus> statuses,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(Constants.spacingMiddle),
+          child: Text(
+            '${containerType}s',
+            style: primaryTextStyle(context, size: 18),
+          ),
+        ),
+        AppResponsiveListWidget(
+          itemCount: containers.length,
+          itemBuilder: (context, index) {
+            final container = containers[index];
+            final status = statuses
+                .where((e) => e.name == container.name)
+                .firstOrNull;
+
+            return AppListItem(
+              onTap: () => _showContainer(context, containerType, container),
+              child: ListItemSummary(
+                name: container.name,
+                image: container.image,
+                status: _getContainerStatus(status),
+                summary: ListItemSummaryModel(
+                  statusText: _getContainerState(status?.state),
+                  age: getAge(
+                    status?.state?.running?.startedAt ??
+                        status?.state?.terminated?.finishedAt,
+                  ),
+                  restarts: status != null ? '${status.restartCount}' : '-',
+                  usage: _getUsage(
+                    [container],
+                    _getMetricsForContainers(
+                      containerMetrics
+                          .where((e) => e.name == container.name)
+                          .toList(),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (isTablet(context)) {
+      return Column(
+        children: [
+          if (initContainers.isNotEmpty)
+            _buildTabletList(
+              context,
+              'Init Container',
+              initContainers,
+              initContainerStatuses,
+            ),
+          _buildTabletList(context, 'Container', containers, containerStatuses),
+        ],
+      );
+    }
+
     return AppHorizontalListCardsWidget(
       title: 'Containers',
       cards: [
@@ -490,16 +811,7 @@ class DetailsContainers extends StatelessWidget {
             image: 'assets/resources/containers.svg',
             imageFit: BoxFit.none,
             onTap: () {
-              showModal(
-                context,
-                DetailsContainer(
-                  containerType: 'Init Container',
-                  container: initContainers[index],
-                  initContainerStatuses: initContainerStatuses,
-                  containerStatuses: containerStatuses,
-                  containerMetrics: containerMetrics,
-                ),
-              );
+              _showContainer(context, 'Init Container', initContainers[index]);
             },
           ),
         ),
@@ -511,16 +823,7 @@ class DetailsContainers extends StatelessWidget {
             image: 'assets/resources/containers.svg',
             imageFit: BoxFit.none,
             onTap: () {
-              showModal(
-                context,
-                DetailsContainer(
-                  containerType: 'Container',
-                  container: containers[index],
-                  initContainerStatuses: initContainerStatuses,
-                  containerStatuses: containerStatuses,
-                  containerMetrics: containerMetrics,
-                ),
-              );
+              _showContainer(context, 'Container', containers[index]);
             },
           ),
         ),
@@ -1180,10 +1483,10 @@ ResourceMetrics? _getResourceDetails(
   }
 }
 
-/// [_getUsage] returns the CPU and memory usage of a Pod in relation to the
-/// requests and limits of the containers.
+/// [_getUsage] returns the CPU and memory [usage] in relation to the requests
+/// and limits of the [containers].
 List<ListItemUsageModel> _getUsage(
-  IoK8sApiCoreV1Pod pod,
+  List<IoK8sApiCoreV1Container> containers,
   ResourceMetrics? usage,
 ) {
   /// [sum] returns the sum of the provided [values]. If the value is missing
@@ -1201,7 +1504,6 @@ List<ListItemUsageModel> _getUsage(
     return result == 0 ? null : result;
   }
 
-  final containers = pod.spec?.containers ?? [];
   final requests = containers.map((e) => e.resources?.requests);
   final limits = containers.map((e) => e.resources?.limits);
 
@@ -1224,6 +1526,36 @@ List<ListItemUsageModel> _getUsage(
       format: formatMemoryUsage,
     ),
   ];
+}
+
+/// [_getMetricsForContainers] returns the sum of the usage of all [containers]
+/// or `null` when there are no metrics.
+ResourceMetrics? _getMetricsForContainers(
+  List<ApisMetricsV1beta1PodMetricsItemContainer> containers,
+) {
+  if (containers.isEmpty) {
+    return null;
+  }
+
+  var cpu = 0.0;
+  var memory = 0.0;
+
+  for (final container in containers) {
+    if (container.usage?.cpu != null) {
+      cpu = cpu + cpuMetricsStringToDouble(container.usage!.cpu!);
+    }
+
+    if (container.usage?.memory != null) {
+      memory = memory + memoryMetricsStringToDouble(container.usage!.memory!);
+    }
+  }
+
+  return ResourceMetrics(
+    cpu: formatCpuMetric(cpu),
+    memory: formatMemoryMetric(memory),
+    cpuValue: cpu,
+    memoryValue: memory,
+  );
 }
 
 /// [_getMetricsForPod] returns the metrics for a Pod as [ResourceMetrics] from
@@ -1252,38 +1584,101 @@ ResourceMetrics? _getMetricsForPod(
       return null;
     }
 
-    var cpu = 0.0;
-    var memory = 0.0;
-
-    for (var i = 0; i < podMetricsItem[0].containers!.length; i++) {
-      if (podMetricsItem[0].containers![i].usage != null) {
-        if (podMetricsItem[0].containers![i].usage!.cpu != null) {
-          cpu =
-              cpu +
-              cpuMetricsStringToDouble(
-                podMetricsItem[0].containers![i].usage!.cpu!,
-              );
-        }
-
-        if (podMetricsItem[0].containers![i].usage!.memory != null) {
-          memory =
-              memory +
-              memoryMetricsStringToDouble(
-                podMetricsItem[0].containers![i].usage!.memory!,
-              );
-        }
-      }
-    }
-
-    return ResourceMetrics(
-      cpu: formatCpuMetric(cpu),
-      memory: formatMemoryMetric(memory),
-      cpuValue: cpu,
-      memoryValue: memory,
-    );
+    return _getMetricsForContainers(podMetricsItem[0].containers!);
   } catch (err) {
     return null;
   }
+}
+
+/// [_getContainerStatus] returns the status of a container, so that it can be
+/// highlighted with the same colors as the status of a Pod.
+ResourceStatus _getContainerStatus(IoK8sApiCoreV1ContainerStatus? status) {
+  final state = status?.state;
+
+  if (state?.running != null) {
+    return status!.ready ? ResourceStatus.success : ResourceStatus.warning;
+  }
+
+  if (state?.terminated != null) {
+    return state!.terminated!.exitCode == 0
+        ? ResourceStatus.success
+        : ResourceStatus.danger;
+  }
+
+  if (state?.waiting != null) {
+    return [
+          'ContainerCreating',
+          'PodInitializing',
+        ].contains(state!.waiting!.reason)
+        ? ResourceStatus.warning
+        : ResourceStatus.danger;
+  }
+
+  return ResourceStatus.undefined;
+}
+
+/// [_getConditions] returns the conditions of a Pod in the format which is used
+/// for the conditions of all other resources.
+List<IoK8sApimachineryPkgApisMetaV1Condition>? _getConditions(
+  IoK8sApiCoreV1Pod pod,
+) {
+  return pod.status?.conditions
+      ?.map(
+        (e) => IoK8sApimachineryPkgApisMetaV1Condition(
+          lastTransitionTime: e.lastTransitionTime ?? DateTime.now(),
+          message: e.message ?? '',
+          observedGeneration: null,
+          reason: e.reason ?? '',
+          status: e.status,
+          type: e.type,
+        ),
+      )
+      .toList();
+}
+
+/// [_getConditionColor] returns the color for a [condition] of a Pod. All
+/// conditions of a running Pod should be `True`, except for `DisruptionTarget`.
+/// If the Pod is completed it is expected that it isn't ready anymore.
+Color _getConditionColor(
+  BuildContext context,
+  IoK8sApimachineryPkgApisMetaV1Condition condition,
+) {
+  if (condition.reason == 'PodCompleted') {
+    return getResourceStatusColor(context, ResourceStatus.undefined);
+  }
+
+  final isHealthy =
+      (condition.status == 'True') != (condition.type == 'DisruptionTarget');
+
+  return getResourceStatusColor(
+    context,
+    isHealthy ? ResourceStatus.success : ResourceStatus.danger,
+  );
+}
+
+/// [_formatPort] formats a single port of a Pod, e.g. `nginx: 80/TCP (http)`.
+String _formatPort(PodContainerPort port) {
+  final protocol = port.port.protocol?.value;
+  final name = port.port.name;
+
+  return '${port.containerName}: ${port.port.containerPort}${protocol != null ? '/$protocol' : ''}${name != null ? ' ($name)' : ''}';
+}
+
+/// [formatToleration] formats a [toleration] of a Pod, e.g.
+/// `node.kubernetes.io/not-ready:NoExecute op=Exists for 300s`.
+String formatToleration(IoK8sApiCoreV1Toleration toleration) {
+  final effect = toleration.effect?.value;
+  final value = toleration.value;
+  final seconds = toleration.tolerationSeconds;
+
+  final taint =
+      '${toleration.key ?? ''}${value != null && value != '' ? '=$value' : ''}${effect != null ? ':$effect' : ''}';
+
+  return [
+    if (taint != '') taint,
+    'op=${toleration.$operator?.value ?? 'Equal'}',
+    if (seconds != null) 'for ${seconds}s',
+  ].join(' ');
 }
 
 String _getContainerState(

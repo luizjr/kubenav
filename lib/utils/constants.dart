@@ -24,6 +24,7 @@ class Constants {
   static const spacingIcon54x54 = 6.0;
 
   static const opacityIcon = 0.25;
+  static const opacityTag = 0.15;
 
   static const pageIndexHome = 0;
   static const pageIndexResources = 1;

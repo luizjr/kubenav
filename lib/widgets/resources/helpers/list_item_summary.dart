@@ -2,6 +2,7 @@ import 'package:kubenav/utils/constants.dart';
 import 'package:kubenav/utils/helpers.dart';
 import 'package:kubenav/utils/resources.dart';
 import 'package:kubenav/utils/themes.dart';
+import 'package:kubenav/widgets/resources/helpers/resource_status.dart';
 import 'package:kubenav/widgets/resources/resources/resources.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -46,60 +47,31 @@ class ListItemSummaryModel {
 }
 
 /// The [ListItemSummary] widget shows the [summary] of a resource. It is used
-/// on tablets instead of the list of details, for resources with metrics.
+/// on tablets instead of the list of details, for resources with metrics. It can
+/// also be used for the containers of a Pod, which have an [image] instead of a
+/// [namespace].
 class ListItemSummary extends StatelessWidget {
   const ListItemSummary({
     super.key,
     required this.name,
-    required this.namespace,
     required this.status,
     required this.summary,
-    required this.onMorePressed,
+    this.namespace,
+    this.image,
+    this.onMorePressed,
   });
 
   final String name;
-  final String? namespace;
   final ResourceStatus status;
   final ListItemSummaryModel summary;
-  final void Function() onMorePressed;
-
-  /// [_buildInfo] builds a small [icon] followed by a [text].
-  Widget _buildInfo(
-    BuildContext context,
-    IconData icon,
-    String text,
-    String semanticsLabel, {
-    Color? color,
-  }) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(
-          icon,
-          size: 16,
-          color:
-              color ??
-              Theme.of(context).extension<CustomColors>()!.textSecondary,
-        ),
-        const SizedBox(width: Constants.spacingExtraSmall),
-        Text(
-          text,
-          semanticsLabel: '$semanticsLabel: $text',
-          style: secondaryTextStyle(context, color: color),
-        ),
-      ],
-    );
-  }
+  final String? namespace;
+  final String? image;
+  final void Function()? onMorePressed;
 
   @override
   Widget build(BuildContext context) {
     final customColors = Theme.of(context).extension<CustomColors>()!;
-    final statusColor = switch (status) {
-      ResourceStatus.success => customColors.success,
-      ResourceStatus.warning => customColors.warning,
-      ResourceStatus.danger => customColors.error,
-      ResourceStatus.undefined => customColors.textSecondary,
-    };
+    final statusColor = getResourceStatusColor(context, status);
     final hasRestarts = (int.tryParse(summary.restarts ?? '') ?? 0) > 0;
 
     return Column(
@@ -147,68 +119,122 @@ class ListItemSummary extends StatelessWidget {
               ),
             ),
             if (summary.ready != null)
-              _buildInfo(
-                context,
-                Icons.check_circle_outline,
-                summary.ready!,
-                'Ready',
+              ListItemInfo(
+                icon: Icons.check_circle_outline,
+                text: summary.ready!,
+                semanticsLabel: 'Ready',
               ),
             if (summary.restarts != null)
-              _buildInfo(
-                context,
-                Icons.restart_alt,
-                summary.restarts!,
-                'Restarts',
+              ListItemInfo(
+                icon: Icons.restart_alt,
+                text: summary.restarts!,
+                semanticsLabel: 'Restarts',
                 color: hasRestarts ? customColors.warning : null,
               ),
             if (summary.version != null)
-              _buildInfo(
-                context,
-                Icons.info_outline,
-                summary.version!,
-                'Version',
+              ListItemInfo(
+                icon: Icons.info_outline,
+                text: summary.version!,
+                semanticsLabel: 'Version',
               ),
           ],
         ),
         const SizedBox(height: Constants.spacingListItemContent),
-        Row(
-          spacing: Constants.spacingMiddle,
-          children: [
-            for (final (index, usage) in summary.usage.indexed)
-              Expanded(
-                child: ListItemUsage(
-                  usage: usage,
-                  color: index.isEven
-                      ? Theme.of(context).colorScheme.primary
-                      : customColors.success,
-                ),
-              ),
-          ],
-        ),
+        ListItemUsageRow(usage: summary.usage),
         Row(
           children: [
             Expanded(
               child: Text(
-                namespace ?? '',
+                namespace ?? image ?? '',
                 semanticsLabel: namespace != null
                     ? 'Namespace: $namespace'
+                    : image != null
+                    ? 'Image: $image'
                     : null,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: secondaryTextStyle(context),
               ),
             ),
-            IconButton(
-              icon: const Icon(Icons.more_horiz),
-              color: customColors.textSecondary,
-              style: IconButton.styleFrom(
-                minimumSize: const Size(48, 36),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              onPressed: onMorePressed,
-            ),
+            if (onMorePressed != null)
+              IconButton(
+                icon: const Icon(Icons.more_horiz),
+                color: customColors.textSecondary,
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(48, 36),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                onPressed: onMorePressed,
+              )
+            else
+              const SizedBox(height: 36),
           ],
         ),
+      ],
+    );
+  }
+}
+
+/// The [ListItemInfo] widget shows a small [icon] followed by a [text]. The
+/// [semanticsLabel] describes the meaning of the icon.
+class ListItemInfo extends StatelessWidget {
+  const ListItemInfo({
+    super.key,
+    required this.icon,
+    required this.text,
+    required this.semanticsLabel,
+    this.color,
+  });
+
+  final IconData icon;
+  final String text;
+  final String semanticsLabel;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: Constants.spacingExtraSmall,
+      children: [
+        Icon(
+          icon,
+          size: 16,
+          color:
+              color ??
+              Theme.of(context).extension<CustomColors>()!.textSecondary,
+        ),
+        Text(
+          text,
+          semanticsLabel: '$semanticsLabel: $text',
+          style: secondaryTextStyle(context, color: color),
+        ),
+      ],
+    );
+  }
+}
+
+/// The [ListItemUsageRow] widget shows the [usage] of multiple metrics next to
+/// each other.
+class ListItemUsageRow extends StatelessWidget {
+  const ListItemUsageRow({super.key, required this.usage});
+
+  final List<ListItemUsageModel> usage;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      spacing: Constants.spacingMiddle,
+      children: [
+        for (final (index, item) in usage.indexed)
+          Expanded(
+            child: ListItemUsage(
+              usage: item,
+              color: index.isEven
+                  ? Theme.of(context).colorScheme.primary
+                  : Theme.of(context).extension<CustomColors>()!.success,
+            ),
+          ),
       ],
     );
   }

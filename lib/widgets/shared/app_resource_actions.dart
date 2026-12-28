@@ -11,15 +11,20 @@ enum AppResourceActionsMode { header, actions }
 /// [AppResourceActionsModel] is the class to define an action for the
 /// [AppResourceActions] widget. Each action must have a [title], a [icon]
 /// and a [onTap] function which is executed when a user clicks on the action.
+///
+/// If an action [isSecondary] it is moved to a menu on tablets, when there are
+/// too many actions to show all of them as buttons.
 class AppResourceActionsModel {
   String title;
   IconData icon;
   void Function() onTap;
+  bool isSecondary;
 
   AppResourceActionsModel({
     required this.title,
     required this.icon,
     required this.onTap,
+    this.isSecondary = false,
   });
 }
 
@@ -30,7 +35,8 @@ class AppResourceActionsModel {
 /// actions in different places of the UI. The following modes are supported:
 ///
 /// - `header`: The widget can be used as a header on a page. On tablets the
-///   actions are rendered as a row of buttons.
+///   actions are rendered as a row of buttons. If there are more than
+///   [_maxTabletActions] actions the secondary ones are moved to a menu.
 /// - `actions`: The actions will be shown via an [AppActionsWidget]. When this
 ///   mode is selected we will call `Navigator.pop(context)` before the defined
 ///   `onTap` function of an action to close the actions menu.
@@ -44,40 +50,84 @@ class AppResourceActions extends StatelessWidget {
   final AppResourceActionsMode mode;
   final List<AppResourceActionsModel> actions;
 
+  static const _maxTabletActions = 6;
+
+  /// [_buildTabletButton] builds a single button for the row of actions, which
+  /// is shown on tablets.
+  Widget _buildTabletButton(
+    BuildContext context,
+    String title,
+    IconData icon,
+    void Function() onPressed,
+  ) {
+    return OutlinedButton.icon(
+      onPressed: onPressed,
+      icon: Icon(icon, size: 20),
+      label: Text(title),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: Theme.of(context)
+            .extension<CustomColors>()!
+            .textPrimary,
+        iconColor: Theme.of(context).colorScheme.primary,
+        minimumSize: const Size(0, 48),
+        side: BorderSide(
+          color: Theme.of(context)
+              .extension<CustomColors>()!
+              .textSecondary
+              .withValues(alpha: Constants.opacityIcon),
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Constants.sizeBorderRadius),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (mode == AppResourceActionsMode.header && isTablet(context)) {
+      final hasMenu = actions.length > _maxTabletActions;
+      final buttons = actions.where((e) => !hasMenu || !e.isSecondary);
+      final menuItems = actions.where((e) => hasMenu && e.isSecondary);
+
       return Container(
         width: double.infinity,
         padding: const EdgeInsets.all(Constants.spacingMiddle),
         child: Wrap(
           spacing: Constants.spacingSmall,
           runSpacing: Constants.spacingSmall,
-          children: actions.map((action) {
-            return OutlinedButton.icon(
-              onPressed: action.onTap,
-              icon: Icon(action.icon, size: 20),
-              label: Text(action.title),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Theme.of(context)
-                    .extension<CustomColors>()!
-                    .textPrimary,
-                iconColor: Theme.of(context).colorScheme.primary,
-                minimumSize: const Size(0, 48),
-                side: BorderSide(
-                  color: Theme.of(context)
-                      .extension<CustomColors>()!
-                      .textSecondary
-                      .withValues(alpha: Constants.opacityIcon),
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(
-                    Constants.sizeBorderRadius,
-                  ),
+          children: [
+            for (final action in buttons)
+              _buildTabletButton(
+                context,
+                action.title,
+                action.icon,
+                action.onTap,
+              ),
+            if (menuItems.isNotEmpty)
+              MenuAnchor(
+                menuChildren: [
+                  for (final action in menuItems)
+                    MenuItemButton(
+                      onPressed: action.onTap,
+                      leadingIcon: Icon(
+                        action.icon,
+                        size: 20,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      child: Text(action.title),
+                    ),
+                ],
+                builder: (context, controller, child) => _buildTabletButton(
+                  context,
+                  'More',
+                  Icons.more_horiz,
+                  () => controller.isOpen
+                      ? controller.close()
+                      : controller.open(),
                 ),
               ),
-            );
-          }).toList(),
+          ],
         ),
       );
     }

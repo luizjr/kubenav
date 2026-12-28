@@ -10,6 +10,8 @@ import 'package:kubenav/widgets/resources/resources_details.dart';
 import 'package:kubenav/widgets/resources/resources_list.dart';
 import 'package:kubenav/widgets/shared/app_error_widget.dart';
 import 'package:kubenav/widgets/shared/app_horizontal_list_cards_widget.dart';
+import 'package:kubenav/widgets/shared/app_list_item.dart';
+import 'package:kubenav/widgets/shared/app_responsive_list_widget.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -104,6 +106,110 @@ class _DetailsResourcesPreviewState extends State<DetailsResourcesPreview> {
     );
   }
 
+  /// [_goToItem] opens the details for the provided [item].
+  void _goToItem(dynamic item) {
+    navigate(
+      context,
+      ResourcesDetails(
+        name: widget.resource.getName(item),
+        namespace: widget.resource.getNamespace(item),
+        resource: widget.resource,
+      ),
+    );
+  }
+
+  /// [_goToList] opens the list with all items for the current selector.
+  void _goToList() {
+    navigate(
+      context,
+      ResourcesList(
+        resource: widget.resource,
+        namespace: widget.selector.startsWith('fieldSelector=spec.nodeName=')
+            ? null
+            : widget.namespace,
+        selector: widget.selector,
+      ),
+    );
+  }
+
+  /// [_buildTablet] shows the [items] in the same way as the list of resources
+  /// on tablets, instead of a horizontal list of cards.
+  Widget _buildTablet(List<dynamic> items, bool hasMore) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(Constants.spacingMiddle),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  widget.resource.plural,
+                  style: primaryTextStyle(context, size: 18),
+                ),
+              ),
+              if (hasMore)
+                InkWell(
+                  onTap: _goToList,
+                  child: Row(
+                    children: [
+                      Text(
+                        'View all',
+                        style: secondaryTextStyle(
+                          context,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                      const SizedBox(width: Constants.spacingExtraSmall),
+                      Icon(
+                        Icons.keyboard_arrow_right,
+                        color: Theme.of(context).colorScheme.primary,
+                        size: 16,
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        AppResponsiveListWidget(
+          itemCount: items.length,
+          itemBuilder: (context, index) => AppListItem(
+            onTap: () => _goToItem(items[index]),
+            child: SizedBox(
+              width: double.infinity,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: Constants.spacingExtraSmall,
+                children: [
+                  Text(
+                    widget.resource.getName(items[index]),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: primaryTextStyle(context),
+                  ),
+                  Wrap(
+                    spacing: Constants.spacingMiddle,
+                    children: widget.resource
+                        .previewItemBuilder(items[index])
+                        .map(
+                          (e) => Text(
+                            e,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: secondaryTextStyle(context),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -149,6 +255,12 @@ class _DetailsResourcesPreviewState extends State<DetailsResourcesPreview> {
               );
             }
 
+            final hasMore = snapshot.data!.length >= 5 && widget.filter == null;
+
+            if (isTablet(context)) {
+              return _buildTablet(snapshot.data!, hasMore);
+            }
+
             return AppHorizontalListCardsWidget(
               title: widget.resource.plural,
               cards: List.generate(
@@ -160,41 +272,12 @@ class _DetailsResourcesPreviewState extends State<DetailsResourcesPreview> {
                   ),
                   image: 'assets/resources/${widget.resource.icon}.svg',
                   imageFit: BoxFit.none,
-                  onTap: () {
-                    navigate(
-                      context,
-                      ResourcesDetails(
-                        name: widget.resource.getName(snapshot.data![index]),
-                        namespace: widget.resource.getNamespace(
-                          snapshot.data![index],
-                        ),
-                        resource: widget.resource,
-                      ),
-                    );
-                  },
+                  onTap: () => _goToItem(snapshot.data![index]),
                 ),
               ),
-              moreText: snapshot.data!.length >= 5 && widget.filter == null
-                  ? 'View all'
-                  : null,
-              moreIcon: snapshot.data!.length >= 5 && widget.filter == null
-                  ? Icons.keyboard_arrow_right
-                  : null,
-              moreOnTap: () {
-                navigate(
-                  context,
-                  ResourcesList(
-                    resource: widget.resource,
-                    namespace:
-                        widget.selector.startsWith(
-                          'fieldSelector=spec.nodeName=',
-                        )
-                        ? null
-                        : widget.namespace,
-                    selector: widget.selector,
-                  ),
-                );
-              },
+              moreText: hasMore ? 'View all' : null,
+              moreIcon: hasMore ? Icons.keyboard_arrow_right : null,
+              moreOnTap: _goToList,
             );
         }
       },

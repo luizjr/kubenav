@@ -101,6 +101,10 @@ class Resource {
   Widget Function(BuildContext context, Resource resource, dynamic item)
   detailsItemBuilder;
 
+  /// [getStatus] returns the text and the status for an item. It is optional,
+  /// because not all resources do have a status.
+  (String, ResourceStatus) Function(dynamic item)? getStatus;
+
   Resource({
     required this.category,
     required this.plural,
@@ -122,6 +126,7 @@ class Resource {
     required this.listItemBuilder,
     required this.detailsItemBuilder,
     required this.previewItemBuilder,
+    this.getStatus,
   });
 
   Map<String, dynamic> id() {
